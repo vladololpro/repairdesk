@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RepairDesk — проверка работы</title>
+    <style>
+        :root {
+            --background: #f3f5f8;
+            --card: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --border: #d8dee8;
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --success: #15803d;
+            --error: #b91c1c;
+            --warning: #b45309;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--background);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            line-height: 1.5;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 32px 20px 12px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 32px;
+        }
+
+        header p {
+            margin: 4px 0 0;
+            color: var(--muted);
+        }
+
+        main {
+            display: grid;
+            gap: 18px;
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 12px 20px 48px;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 22px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+        }
+
+        h2 {
+            margin: 0 0 16px;
+            font-size: 20px;
+        }
+
+        label {
+            display: grid;
+            gap: 6px;
+            margin-bottom: 14px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        input,
+        textarea,
+        select {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            background: #fff;
+            color: var(--text);
+            font: inherit;
+        }
+
+        textarea {
+            resize: vertical;
+        }
+
+        button {
+            border: 0;
+            border-radius: 10px;
+            padding: 10px 16px;
+            background: var(--primary);
+            color: #fff;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: var(--primary-dark);
+        }
+
+        button.secondary {
+            background: #e8edf5;
+            color: var(--text);
+        }
+
+        button.secondary:hover {
+            background: #dbe3ef;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th,
+        td {
+            border-bottom: 1px solid var(--border);
+            padding: 11px 10px;
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        th {
+            color: var(--muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        tbody tr {
+            cursor: pointer;
+        }
+
+        tbody tr:hover,
+        tbody tr.selected {
+            background: #f0f5ff;
+        }
+
+        .badge {
+            display: inline-block;
+            border-radius: 999px;
+            padding: 3px 9px;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .status-received {
+            background: #e0e7ff;
+            color: #3730a3;
+        }
+
+        .status-in_progress {
+            background: #ffedd5;
+            color: #9a3412;
+        }
+
+        .status-ready {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status-issued {
+            background: #e5e7eb;
+            color: #374151;
+        }
+
+        .selected-info,
+        .report,
+        .muted {
+            color: var(--muted);
+        }
+
+        .selected-info {
+            display: grid;
+            gap: 6px;
+            margin-bottom: 18px;
+            padding: 14px;
+            border-radius: 12px;
+            background: #f8fafc;
+            font-size: 14px;
+        }
+
+        .selected-info strong {
+            color: var(--text);
+        }
+
+        .report {
+            display: grid;
+            gap: 8px;
+            margin-top: 14px;
+            font-size: 14px;
+        }
+
+        .report-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 9px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .report-row:last-child {
+            border-bottom: 0;
+        }
+
+        .message {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            max-width: min(520px, calc(100vw - 40px));
+            padding: 14px 18px;
+            border-radius: 12px;
+            color: #fff;
+            font-weight: 600;
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.22);
+            z-index: 10;
+        }
+
+        .message.success {
+            background: var(--success);
+        }
+
+        .message.error {
+            background: var(--error);
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        @media (max-width: 640px) {
+            header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            header h1 {
+                font-size: 26px;
+            }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <div>
+        <h1>RepairDesk</h1>
+        <p>Проверка работы сервиса без Postman и curl</p>
+    </div>
+    <button type="button" id="refresh-button" class="secondary">Обновить всё</button>
+</header>
+
+<main>
+    <section class="card">
+        <h2>1. Создать заявку</h2>
+        <form id="create-form">
+            <label>Устройство
+                <input id="device-name" required maxlength="200" placeholder="Например, MacBook Pro 14">
+            </label>
+            <label>Описание проблемы
+                <textarea id="issue-description" required rows="3" placeholder="Например, не включается"></textarea>
+            </label>
+            <label>Приоритет
+                <select id="priority">
+                    <option value="NORMAL">Обычный</option>
+                    <option value="URGENT">Срочный</option>
+                </select>
+            </label>
+            <button type="submit">Создать заявку</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>2. Выбрать заявку</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Устройство</th>
+                    <th>Статус</th>
+                    <th>Приоритет</th>
+                    <th>Мастер</th>
+                    <th>Срок</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody id="tickets-body"></tbody>
+            </table>
+        </div>
+        <p id="empty-tickets" class="muted" hidden>Заявок пока нет.</p>
+    </section>
+
+    <section class="card">
+        <h2>3. Изменить выбранную заявку</h2>
+        <div id="selected-info" class="selected-info">Заявка не выбрана</div>
+        <form id="status-form">
+            <label>Мастер
+                <select id="technician-select">
+                    <option value="">— выберите мастера —</option>
+                </select>
+            </label>
+            <label>Решение
+                <input id="resolution" placeholder="Например, заменил экран">
+            </label>
+            <div class="actions">
+                <button type="button" id="assign-button">Взять в работу</button>
+                <button type="button" id="ready-button">Завершить</button>
+                <button type="button" id="issue-button">Выдать</button>
+            </div>
+        </form>
+        <p class="muted">
+            Чтобы увидеть ошибку, выберите новую заявку и нажмите «Выдать» — сервер вернёт 409.
+        </p>
+    </section>
+
+    <section class="card">
+        <h2>4. Загруженность</h2>
+        <button type="button" id="report-button">Показать загруженность</button>
+        <div id="report" class="report"></div>
+    </section>
+
+    <section class="card">
+        <h2>5. CSV-отчёт</h2>
+        <button type="button" id="export-button">Выгрузить CSV</button>
+        <div id="export-result" class="muted">Файл ещё не создан.</div>
+    </section>
+</main>
+
+<div id="message" class="message" role="status" hidden></div>
+
+<script>
+    const STATUS_LABELS = {
+        RECEIVED: "Принята",
+        IN_PROGRESS: "В работе",
+        READY: "Готова",
+        ISSUED: "Выдана"
+    };
+
+    const PRIORITY_LABELS = {
+        NORMAL: "Обычный",
+        URGENT: "Срочный"
+    };
+
+    const STATUS_ORDER = ["RECEIVED", "IN_PROGRESS", "READY", "ISSUED"];
+
+    const state = {
+        tickets: [],
+        technicians: [],
+        selectedId: null
+    };
+
+    const elements = {
+        message: document.getElementById("message"),
+        refreshButton: document.getElementById("refresh-button"),
+        createForm: document.getElementById("create-form"),
+        deviceName: document.getElementById("device-name"),
+        issueDescription: document.getElementById("issue-description"),
+        priority: document.getElementById("priority"),
+        ticketsBody: document.getElementById("tickets-body"),
+        emptyTickets: document.getElementById("empty-tickets"),
+        selectedInfo: document.getElementById("selected-info"),
+        technicianSelect: document.getElementById("technician-select"),
+        resolution: document.getElementById("resolution"),
+        assignButton: document.getElementById("assign-button"),
+        readyButton: document.getElementById("ready-button"),
+        issueButton: document.getElementById("issue-button"),
+        reportButton: document.getElementById("report-button"),
+        report: document.getElementById("report"),
+        exportButton: document.getElementById("export-button"),
+        exportResult: document.getElementById("export-result")
+    };
+
+    let messageTimer;
+
+    function showMessage(text, kind) {
+        elements.message.textContent = text;
+        elements.message.className = "message " + kind;
+        elements.message.hidden = false;
+
+        clearTimeout(messageTimer);
+        messageTimer = setTimeout(() => {
+            elements.message.hidden = true;
+        }, 7000);
+    }
+
+    async function api(path, options = {}) {
+        const request = {
+            ...options,
+            headers: {
+                ...(options.body ? { "Content-Type": "application/json" } : {}),
+                ...(options.headers || {})
+            }
+        };
+
+        const response = await fetch(path, request);
+        const text = await response.text();
+        let data = null;
+
+        if (text) {
+            try {
+                data = JSON.parse(text);
+            } catch {
+                data = text;
+            }
+        }
+
+        if (!response.ok) {
+            const detail = data && typeof data === "object" ? data.detail : data;
+            const code = data && typeof data === "object" ? data.code : null;
+            const message = [response.status, code, detail].filter(Boolean).join(" ");
+            throw new Error(message || "Ошибка запроса");
+        }
+
+        return data;
+    }
+
+    function formatDate(value) {
+        if (!value) {
+            return "—";
+        }
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? value : date.toLocaleString("ru-RU");
+    }
+
+    function shortId(value) {
+        return value ? value.slice(0, 8) : "—";
+    }
+
+    function technicianName(id) {
+        const technician = state.technicians.find(item => item.id === id);
+        return technician ? technician.name : shortId(id);
+    }
+
+    function textCell(value) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        return cell;
+    }
+
+    function statusCell(ticket) {
+        const cell = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = "badge status-" + ticket.status.toLowerCase();
+        badge.textContent = STATUS_LABELS[ticket.status] || ticket.status;
+        cell.append(badge);
+        return cell;
+    }
+
+    function selectTicket(id) {
+        state.selectedId = id;
+        renderTickets();
+        renderSelectedTicket();
+    }
+
+    function renderTickets() {
+        elements.ticketsBody.replaceChildren();
+
+        for (const ticket of state.tickets) {
+            const row = document.createElement("tr");
+            if (ticket.id === state.selectedId) {
+                row.classList.add("selected");
+            }
+            row.addEventListener("click", () => selectTicket(ticket.id));
+
+            row.append(
+                textCell(ticket.deviceName),
+                statusCell(ticket),
+                textCell(PRIORITY_LABELS[ticket.priority] || ticket.priority),
+                textCell(technicianName(ticket.technicianId)),
+                textCell(formatDate(ticket.repairDeadline))
+            );
+
+            const actionCell = document.createElement("td");
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "secondary";
+            button.textContent = "Выбрать";
+            button.addEventListener("click", event => {
+                event.stopPropagation();
+                selectTicket(ticket.id);
+            });
+            actionCell.append(button);
+            row.append(actionCell);
+
+            elements.ticketsBody.append(row);
+        }
+
+        elements.emptyTickets.hidden = state.tickets.length > 0;
+    }
+
+    function selectedTicket() {
+        return state.tickets.find(ticket => ticket.id === state.selectedId) || null;
+    }
+
+    function renderSelectedTicket() {
+        const ticket = selectedTicket();
+        elements.selectedInfo.replaceChildren();
+
+        if (!ticket) {
+            elements.selectedInfo.textContent = "Заявка не выбрана";
+            elements.technicianSelect.value = "";
+            elements.resolution.value = "";
+            return;
+        }
+
+        const rows = [
+            ["Заявка", ticket.id],
+            ["Устройство", ticket.deviceName],
+            ["Проблема", ticket.issueDescription],
+            ["Статус", STATUS_LABELS[ticket.status] || ticket.status],
+            ["Приоритет", PRIORITY_LABELS[ticket.priority] || ticket.priority],
+            ["Мастер", technicianName(ticket.technicianId)],
+            ["Срок ремонта", formatDate(ticket.repairDeadline)],
+            ["Решение", ticket.resolution || "—"]
+        ];
+
+        for (const [label, value] of rows) {
+            const line = document.createElement("div");
+            const strong = document.createElement("strong");
+            strong.textContent = label + ": ";
+            line.append(strong, document.createTextNode(value));
+            elements.selectedInfo.append(line);
+        }
+
+        elements.technicianSelect.value = ticket.technicianId || "";
+        elements.resolution.value = ticket.resolution || "";
+    }
+
+    async function loadTechnicians() {
+        state.technicians = await api("/technicians");
+        elements.technicianSelect.replaceChildren(new Option("— выберите мастера —", ""));
+
+        for (const technician of state.technicians) {
+            elements.technicianSelect.add(new Option(technician.name, technician.id));
+        }
+    }
+
+    async function loadTickets() {
+        state.tickets = await api("/tickets");
+
+        if (state.selectedId && !state.tickets.some(ticket => ticket.id === state.selectedId)) {
+            state.selectedId = null;
+        }
+
+        renderTickets();
+        renderSelectedTicket();
+    }
+
+    async function refreshAll(showSuccess) {
+        try {
+            await loadTechnicians();
+            await loadTickets();
+
+            if (showSuccess) {
+                showMessage("Данные обновлены", "success");
+            }
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    }
+
+    async function patchStatus(body) {
+        const ticket = selectedTicket();
+        if (!ticket) {
+            showMessage("Сначала выберите заявку в списке", "error");
+            return;
+        }
+
+        try {
+            await api("/tickets/" + ticket.id + "/status", {
+                method: "PATCH",
+                body: JSON.stringify(body)
+            });
+            showMessage("Статус изменён (HTTP 200)", "success");
+            await loadTickets();
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    }
+
+    elements.createForm.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const body = {
+            deviceName: elements.deviceName.value.trim(),
+            issueDescription: elements.issueDescription.value.trim(),
+            priority: elements.priority.value
+        };
+
+        try {
+            const ticket = await api("/tickets", {
+                method: "POST",
+                body: JSON.stringify(body)
+            });
+            showMessage("Заявка создана (HTTP 201): " + ticket.id, "success");
+            elements.createForm.reset();
+            state.selectedId = ticket.id;
+            await loadTickets();
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    });
+
+    elements.assignButton.addEventListener("click", () => {
+        const body = { status: "IN_PROGRESS" };
+        if (elements.technicianSelect.value) {
+            body.technicianId = elements.technicianSelect.value;
+        }
+        patchStatus(body);
+    });
+
+    elements.readyButton.addEventListener("click", () => {
+        patchStatus({
+            status: "READY",
+            resolution: elements.resolution.value.trim()
+        });
+    });
+
+    elements.issueButton.addEventListener("click", () => {
+        patchStatus({ status: "ISSUED" });
+    });
+
+    elements.reportButton.addEventListener("click", async () => {
+        try {
+            const report = await api("/reports/workload");
+            elements.report.replaceChildren();
+
+            for (const status of STATUS_ORDER) {
+                const row = document.createElement("div");
+                row.className = "report-row";
+
+                const label = document.createElement("span");
+                label.textContent = STATUS_LABELS[status] + " (" + status + ")";
+
+                const count = document.createElement("strong");
+                count.textContent = report.byStatus[status] ?? 0;
+
+                row.append(label, count);
+                elements.report.append(row);
+            }
+
+            const overdueRow = document.createElement("div");
+            overdueRow.className = "report-row";
+
+            const overdueLabel = document.createElement("span");
+            overdueLabel.textContent = "Просрочено";
+
+            const overdueCount = document.createElement("strong");
+            overdueCount.textContent = report.overdueCount;
+
+            overdueRow.append(overdueLabel, overdueCount);
+            elements.report.append(overdueRow);
+
+            showMessage("Загруженность загружена (HTTP 200)", "success");
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    });
+
+    elements.exportButton.addEventListener("click", async () => {
+        try {
+            const result = await api("/reports/workload/export", { method: "POST" });
+            elements.exportResult.textContent =
+                "Файл: " + result.file + ". Опубликован: " + formatDate(result.publishedAt) + ".";
+            showMessage("CSV-отчёт создан (HTTP 200)", "success");
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    });
+
+    elements.refreshButton.addEventListener("click", () => refreshAll(true));
+
+    refreshAll(false);
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+target/
+reports/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Итоговое задание основ разработки на Java. RepairDesk.pdf
