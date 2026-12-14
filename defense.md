@@ -68,6 +68,10 @@ domain -> service -> mapper/DTO -> controller -> HTTP
 - DTO - объект для передачи данных по HTTP.
 - `ProblemDetail` - стандартный формат ошибок Spring.
 - `computeIfPresent` - атомарная операция обновления записи в `Map`.
+- `Instant` - конкретный момент времени.
+- `Duration` - длительность, например 48 часов.
+- `ConcurrentHashMap` - потокобезопасная Map для хранения данных.
+- `EnumMap` - Map, где ключами являются значения enum.
 
 ### Если спросят: «Покажи путь запроса»
 
@@ -499,11 +503,11 @@ findAll()
 
 Порядок:
 
-1. `validateStatusChangeRequest(...)`;
-2. `find(id)`;
-3. `canTransitionTo(targetStatus)`;
-4. если `IN_PROGRESS`, проверить мастера;
-5. `tickets.update(...)`.
+1. `validateStatusChangeRequest(...)` - проверяет, что в запросе есть нужные поля;
+2. `find(id)` - ищет заявку по id;
+3. `canTransitionTo(targetStatus)` - проверяет, допустим ли переход;
+4. если `IN_PROGRESS`, проверить мастера - существует ли такой мастер;
+5. `tickets.update(...)` - атомарно сохраняет новую версию заявки.
 
 Внутри update:
 
@@ -524,21 +528,36 @@ ISSUED      -> current.issue()
 
 Делает:
 
-1. `tickets.findAll()`;
-2. `clock.instant()`;
-3. группирует заявки по статусу через Stream API (обработку коллекций);
-4. добавляет нулевые статусы (статусы без заявок, которые выводятся с count 0);
-5. считает просроченные заявки;
-6. возвращает `WorkloadReport`.
+1. `tickets.findAll()` - получает все заявки из репозитория;
+2. `clock.instant()` - получает текущий момент времени для проверки просрочки;
+3. группирует заявки по статусу через Stream API (обработку коллекций) - считает количество заявок в каждом статусе;
+4. добавляет нулевые статусы (статусы без заявок, которые выводятся с count 0) - чтобы в отчёте всегда были все 4 статуса;
+5. считает просроченные заявки - те, у которых срок уже прошёл;
+6. возвращает `WorkloadReport` - готовый контейнер результата.
 
 Ключевой момент: `byStatus` всегда содержит все 4 статуса.
 
 ### `application/WorkloadReport.java`
 
+`WorkloadReport` - это простой контейнер результата отчёта. Он ничего не считает.
+
 `record`:
 
-- `Map<TicketStatus, Long> byStatus`;
-- `long overdueCount`.
+- `Map<TicketStatus, Long> byStatus` - сколько заявок в каждом статусе;
+- `long overdueCount` - сколько заявок просрочено.
+
+Кто использует:
+
+- `WorkloadReportService` создаёт этот объект;
+- `ReportController` превращает его в JSON;
+- `WorkloadCsvRenderer` берёт из него данные для CSV.
+
+Пример:
+
+```text
+byStatus: { RECEIVED=1, IN_PROGRESS=2, READY=0, ISSUED=3 }
+overdueCount: 1
+```
 
 ### `application/TechnicianService.java`
 
@@ -556,10 +575,14 @@ PublishedReport export();
 
 ### `application/PublishedReport.java`
 
+`PublishedReport` - результат публикации CSV-файла.
+
 `record`:
 
-- `Path file`;
-- `Instant publishedAt`.
+- `Path file` - путь к опубликованному CSV;
+- `Instant publishedAt` - когда файл был опубликован.
+
+Его создаёт `WorkloadReportExporter`, а `ReportController` отдаёт эти данные в HTTP-ответе.
 
 ### `application/ReportExportException.java`
 
@@ -581,7 +604,7 @@ PublishedReport export();
 
 ### `infrastructure/InMemoryTicketRepository.java`
 
-Хранит заявки в `ConcurrentHashMap`.
+Хранит заявки в `ConcurrentHashMap` (потокобезопасной Map).
 
 Важный метод:
 
@@ -597,7 +620,7 @@ public Optional<Ticket> update(UUID id, UnaryOperator<Ticket> change) {
 
 ### `infrastructure/InMemoryTechnicianRepository.java`
 
-Хранит мастеров в `ConcurrentHashMap`.
+Хранит мастеров в `ConcurrentHashMap` (потокобезопасной Map).
 
 ### `infrastructure/config/AppConfig.java`
 
@@ -734,15 +757,15 @@ AtomicMoveNotSupportedException
 
 Поля:
 
-- `deviceName` - `@NotBlank`;
-- `issueDescription` - `@NotBlank`;
+- `deviceName` - `@NotBlank` (строка не пустая и не из пробелов);
+- `issueDescription` - `@NotBlank` (строка не пустая и не из пробелов);
 - `priority` - необязательный.
 
 ### `web/dto/ChangeStatusRequest.java`
 
 Поля:
 
-- `status` - `@NotNull`;
+- `status` - `@NotNull` (обязательное поле);
 - `technicianId`;
 - `resolution`.
 
@@ -758,11 +781,17 @@ AtomicMoveNotSupportedException
 
 ### `web/dto/WorkloadReportResponse.java`
 
-`byStatus` и `overdueCount`.
+HTTP-версия `WorkloadReport`:
+
+- `byStatus` - счётчики по статусам;
+- `overdueCount` - количество просроченных заявок.
 
 ### `web/dto/ExportReportResponse.java`
 
-`file` и `publishedAt`.
+HTTP-ответ после экспорта CSV:
+
+- `file` - путь к файлу;
+- `publishedAt` - время публикации.
 
 ### `web/error/GlobalExceptionHandler.java`
 
@@ -802,12 +831,12 @@ AtomicMoveNotSupportedException
 
 ```text
 TicketController.create
--> @Valid CreateTicketRequest
--> TicketService.create
--> Clock.instant
--> Ticket.receive
--> TicketRepository.save
--> TicketMapper.toResponse
+-> @Valid CreateTicketRequest - проверяем обязательные поля
+-> TicketService.create - запускаем сценарий создания
+-> Clock.instant - получаем текущее время
+-> Ticket.receive - создаём заявку и считаем дедлайн
+-> TicketRepository.save - сохраняем заявку
+-> TicketMapper.toResponse - превращаем Ticket в DTO
 -> 201 Created + Location
 ```
 
@@ -826,9 +855,9 @@ TicketController.create
 
 ```text
 TicketController.get
--> TicketService.find
--> TicketRepository.findById
--> TicketMapper.toResponse
+-> TicketService.find - ищет заявку
+-> TicketRepository.findById - берёт заявку из хранилища
+-> TicketMapper.toResponse - делает DTO
 -> 200
 ```
 
@@ -845,11 +874,11 @@ TicketNotFoundException
 
 ```text
 TicketController.list
--> TicketService.search
--> TicketRepository.findAll
--> фильтры
--> сортировка
--> TicketMapper.toResponse
+-> TicketService.search - применяет фильтры
+-> TicketRepository.findAll - берёт все заявки
+-> фильтры - оставляет подходящие
+-> сортировка - URGENT, время, id
+-> TicketMapper.toResponse - делает DTO
 -> 200
 ```
 
@@ -891,15 +920,15 @@ TicketController.list
 
 ```text
 TicketController.changeStatus
--> @Valid ChangeStatusRequest
--> TicketService.changeStatus
--> validateStatusChangeRequest
--> find
--> canTransitionTo
--> проверка мастера
--> tickets.update
--> assignTo/complete/issue
--> TicketMapper.toResponse
+-> @Valid ChangeStatusRequest - проверяем поля запроса
+-> TicketService.changeStatus - запускаем сценарий
+-> validateStatusChangeRequest - проверяем условные поля
+-> find - ищем заявку
+-> canTransitionTo - проверяем переход
+-> проверка мастера - если нужен IN_PROGRESS
+-> tickets.update - атомарно обновляем
+-> assignTo/complete/issue - создаём новую версию заявки
+-> TicketMapper.toResponse - делает DTO
 -> 200
 ```
 
@@ -915,9 +944,9 @@ TicketController.changeStatus
 
 ```text
 TechnicianController.list
--> TechnicianService.findAll
--> TechnicianRepository.findAll
--> сортировка
+-> TechnicianService.findAll - получает мастеров
+-> TechnicianRepository.findAll - берёт их из хранилища
+-> сортировка - по имени и id
 -> 200
 ```
 
@@ -925,11 +954,11 @@ TechnicianController.list
 
 ```text
 ReportController.workload
--> WorkloadReportService.report
--> TicketRepository.findAll
--> Stream API (обработка коллекций) groupingBy
+-> WorkloadReportService.report - считает отчёт
+-> TicketRepository.findAll - получает все заявки
+-> Stream API groupingBy - считает заявки по статусам
 -> добавить нулевые статусы (статусы без заявок с count 0)
--> посчитать overdueCount
+-> посчитать overdueCount - считает просроченные
 -> 200
 ```
 
@@ -951,11 +980,11 @@ ReportController.workload
 
 ```text
 ReportController.export
--> ReportExporter.export
--> WorkloadReportExporter.export
--> WorkloadReportService.report
--> WorkloadCsvRenderer.render
--> ReportPublisher.publish
+-> ReportExporter.export - запускает публикацию
+-> WorkloadReportExporter.export - собирает CSV
+-> WorkloadReportService.report - считает данные
+-> WorkloadCsvRenderer.render - формирует CSV
+-> ReportPublisher.publish - пишет файл атомарно
 -> 200 + file + publishedAt
 ```
 
@@ -989,13 +1018,13 @@ reports/workload-report.csv
 
 ```text
 RepairDeskApplication.main
--> Spring Boot context
--> @ConfigurationPropertiesScan
--> SlaProperties / ReportProperties
--> проверка конфигурации
--> AppConfig: Clock + сервисы
--> DemoDataConfig: мастера и заявки
--> Tomcat на 8080
+-> Spring Boot context - поднимает приложение
+-> @ConfigurationPropertiesScan - находит свойства
+-> SlaProperties / ReportProperties - читают YAML
+-> проверка конфигурации - плохой SLA останавливает старт
+-> AppConfig: Clock + сервисы - создаёт бины
+-> DemoDataConfig: мастера и заявки - создаёт демо-данные
+-> Tomcat на 8080 - принимает HTTP
 ```
 
 ---
@@ -1038,11 +1067,11 @@ RepairDeskApplication.main
 
 Как работает:
 
-1. `WorkloadReportService` строит отчёт;
-2. `WorkloadCsvRenderer` пишет CSV в память;
-3. `ReportPublisher` создаёт временный файл;
-4. временный файл атомарно заменяет `workload-report.csv`;
-5. при ошибке старый файл остаётся.
+1. `WorkloadReportService` строит отчёт - считает статусы и просрочку;
+2. `WorkloadCsvRenderer` пишет CSV в память - формирует текст файла;
+3. `ReportPublisher` создаёт временный файл - чтобы не испортить старый отчёт;
+4. временный файл атомарно заменяет `workload-report.csv` - читатель видит либо старый, либо новый файл;
+5. при ошибке старый файл остаётся - данные не теряются.
 
 Почему атомарно:
 
